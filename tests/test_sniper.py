@@ -33,3 +33,13 @@ def test_check_records_history(tmp_path, monkeypatch):
     item = {"name": "Headphones", "url": "https://example.com/p"}
     sniper.check(item, con, html=LD)
     assert sniper.last_prices(con, item["url"]) == [249.99]
+
+def test_cheapest_store_wins(tmp_path, monkeypatch):
+    monkeypatch.setattr(sniper, "HERE", tmp_path)
+    con = sniper.db()
+    item = {"name": "Headphones", "stores": [
+        {"name": "Store A", "url": "https://a.example/p"},
+        {"name": "Store B", "url": "https://b.example/p"}]}
+    pages = {"https://a.example/p": LD, "https://b.example/p": SEL.replace("$179.99", '<meta itemprop="price" content="179.99">')}
+    price, best, _ = sniper.check_stores(item, con, pages=pages)
+    assert price == 179.99 and best["name"] == "Store B"

@@ -1,8 +1,17 @@
 [
   {
     "name": "Sony WH-1000XM5 headphones",
-    "url": "https://www.bestbuy.ca/en-ca/product/sony-wh-1000xm5-over-ear-noise-cancelling-bluetooth-headphones-black/16194564",
     "drop_percent": 10,
-    "target_price": 349.99
+    "target_price": 349.99,
+    "stores": [
+      {"name": "Amazon", "url": "https://www.amazon.ca/dp/B09XS7JWHH"},
+      {"name": "Best Buy", "url": "https://www.bestbuy.ca/en-ca/product/sony-wh-1000xm5-over-ear-noise-cancelling-bluetooth-headphones-black/16194564"},
+      {"name": "Walmart", "url": "https://www.walmart.ca/en/ip/sony-wh-1000xm5/6000204797934"}
+    ]
+  },
+  {
+    "name": "Single-store item",
+    "url": "https://www.newegg.ca/p/N82E16834725185",
+    "drop_percent": 15
   }
 ]

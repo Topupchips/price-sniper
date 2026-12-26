@@ -4,7 +4,8 @@ How it finds the price, in order:
   1. schema.org Product data the store already embeds for Google (JSON-LD)
   2. Open Graph / microdata price tags
   3. a CSS selector you give it in watchlist.json ("selector": "...")
-Every check is saved to prices.db (SQLite), so it knows the price history and
+An item can list several stores ("stores": [...]); every store is checked and
+you get told where it's cheapest. Every check is saved to prices.db (SQLite), so it knows the price history and
 only alerts on a real drop, not on every run.
 """
 import json
@@ -128,13 +129,45 @@ def check(item, con, html=None):
     return price, alert
 
 
+def check_stores(item, con, pages=None):
+    """One product sold at several stores: check every store, alert on the cheapest."""
+    results = []
+    for store in item["stores"]:
+        try:
+            html = None if pages is None else pages[store["url"]]
+            if html is None:
+                resp = requests.get(store["url"], headers=HEADERS, timeout=30)
+                resp.raise_for_status()
+                html = resp.text
+            price = extract_price(html, store.get("selector"))
+            if price is not None:
+                results.append((price, store))
+        except requests.RequestException as e:
+            print(f"  {store.get('name', store['url'])}: could not load page ({e})", file=sys.stderr)
+    if not results:
+        print(f"{item['name']}: no store returned a price")
+        return None, None, False
+    price, best = min(results, key=lambda r: r[0])
+    key = "cheapest:" + item["name"]
+    history = last_prices(con, key)
+    alert, why = should_alert(price, history, item.get("drop_percent", 10), item.get("target_price"))
+    con.execute("insert into prices values (?,?,?,?)", (key, item["name"], price, datetime.now(timezone.utc).isoformat()))
+    con.commit()
+    others = ", ".join(f"{s.get('name', '?')} ${p:,.2f}" for p, s in sorted(results, key=lambda r: r[0])[1:])
+    print(f"{item['name']}: cheapest at {best.get('name', best['url'])} ${price:,.2f}" + (f" (also: {others})" if others else "")
+          + (f"  ALERT ({why})" if alert else ""))
+    if alert:
+        notify("Price drop", f"{item['name']} is ${price:,.2f} at {best.get('name', 'a store')}, {why}", best["url"])
+    return price, best, alert
+
+
 def run(watchlist):
     load_dotenv(HERE / ".env")
     items = json.loads(Path(watchlist).read_text())
     con = db()
     for item in items:
         try:
-            check(item, con)
+            check_stores(item, con) if "stores" in item else check(item, con)
         except requests.RequestException as e:
             print(f"{item['name']}: could not load page ({e})", file=sys.stderr)
         time.sleep(2)
